@@ -7,8 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.trendwire.databinding.ActivityMainBinding
+import kotlinx.coroutines.launch
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -19,6 +21,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: NewsAdapter
     private val articles = ArrayList<Articles>()
+    private val repo = NewsRepo.getInstance()
+
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,31 +56,22 @@ class MainActivity : AppCompatActivity() {
             binding.ProgressBar.visibility = View.VISIBLE
         }
 
-        val retrofit = Retrofit.Builder()
-            .baseUrl("https://newsapi.org/") // ✅ note the trailing slash
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
+        lifecycleScope.launch {
+            try {
 
-        val c = retrofit.create(NewsCallable::class.java)
-
-        c.GetNews().enqueue(object : Callback<News> {
-            override fun onResponse(call: Call<News>, response: Response<News>) {
+                val news = repo.getNews()
                 binding.ProgressBar.visibility = View.GONE
                 binding.refresh.isRefreshing = false
-                binding.newsList.scrollToPosition(0)// stop swipe animation
-
-                val news = response.body()
                 articles.clear()
-                news?.articles?.let { articles.addAll(it) }
+                news.articles?.let { articles.addAll(it) }
                 adapter.notifyDataSetChanged()
                 binding.newsList.scrollToPosition(0)
-            }
 
-            override fun onFailure(call: Call<News>, t: Throwable) {
+            } catch (e: Exception) {
                 binding.ProgressBar.visibility = View.GONE
                 binding.refresh.isRefreshing = false
-                Log.d("trace", "Error: ${t.message}")
+                Log.d("trace", "Error: ${e.message}")
             }
-        })
+        }
     }
 }
